@@ -2,16 +2,16 @@
   const B=window.Bloom;
   B.reveals={
     afifa:[
-      ['The Arrival','Some wield power to destroy. Others wield it to protect.'],
-      ['The Character Reveal','Afifa. The Moonlight Mage. A guardian whose elegance hides extraordinary power.'],
-      ['Her Power','With every movement, petals dance. With every spell, the battlefield changes.'],
-      ['Afifa','Where darkness falls, she becomes the light.']
+      ['The Arrival','Afifa watches closely before she makes her move.'],
+      ['The Character Reveal','A composed mage with a talent for reading the field.'],
+      ['Her Power','Her fan directs a sweep of petal energy.'],
+      ['Afifa','Moonlit Shield gives her room to reset.']
     ],
     maliha:[
-      ['The Silence','Some girls were born to be seen. Others were born to change what they see.'],
-      ['The Character Reveal','Maliha. The Quiet Revolution. Silent in presence. Unstoppable in action.'],
-      ['The Combat','She does not seek the spotlight. She creates her own path, leaving nothing but petals in her wake.'],
-      ['Maliha','Still soft. Still dangerous.']
+      ['The Quiet Arrival','Maliha waits for a clear opening.'],
+      ['The Character Reveal','A precise duelist who keeps her distance under control.'],
+      ['Her Power','Shadow Step lets her change position in an instant.'],
+      ['Maliha','Moon Bloom commits her full energy to the strike.']
     ]
   };
   B.revealFrames=()=>Object.entries(B.reveals).flatMap(([id,shots])=>shots.map(([title,text],shot)=>({

@@ -1,11 +1,17 @@
 (() => {
   const B=window.Bloom;
-  const sources=new Map();
+  const sources=new Map(),buffer=new Map();
   B.input={
-    set(source, actions){sources.set(source,new Set(actions));},
+    set(source, actions){
+      const next=new Set(actions),old=sources.get(source);
+      for(const a of next)if(!old?.has(a)&&['punch','kick','focus','special','jump','dodge'].includes(a))buffer.set(a,performance.now()+180);
+      sources.set(source,next);
+    },
     clear(source){sources.delete(source);},
-    reset(){sources.clear();},
-    has(action){for(const set of sources.values()) if(set.has(action)) return true; return false;}
+    reset(){sources.clear();buffer.clear();},
+    has(action){for(const set of sources.values()) if(set.has(action)) return true; return false;},
+    pressed(action){return this.has(action)||(buffer.get(action)||0)>performance.now();},
+    consume(action){buffer.delete(action);if(action==='heavy'){buffer.delete('punch');buffer.delete('kick');}}
   };
   const atlasImages={};
   function loadAtlas(id){
@@ -84,7 +90,7 @@
       if(action==='dodge'){
         this.dodge=.34;this.block=false;
         if(this.rig==='maliha')this.afterimage();
-        B.audio.effect(this.rig==='maliha'?'dash':'dodge');return true;
+        B.audio.effect(this.rig==='maliha'?'maliha-dash':'afifa-fan');return true;
       }
       if(action==='jump' && this.y===0){this.vy=390;this.y=.1;return true;}
       if(!moves[action]) return false;
@@ -100,9 +106,10 @@
         if(move.effect==='Ward')this.ward=true;
         this.energy-=options.spell.cost;this.specialCd=options.spell.cooldown;
         if(options.spell.effect==='Character bonus'&&this.identity==='afifa')this.hp=Math.min(this.maxHealth,this.hp+6);
-        B.audio.effect(this.rig==='maliha'?'finisher':'magic');
+        B.audio.effect(this.rig==='maliha'?'maliha-moon':options.spell.effect==='Ward'?'afifa-shield':'afifa-palette');
       }
-      else if(this.rig)B.audio.effect(this.rig==='afifa'?'fan':'blade');
+      else if(this.rig==='afifa')B.audio.effect(action==='focus'?'afifa-palette':'afifa-fan');
+      else if(this.rig==='maliha')B.audio.effect(action==='heavy'?'maliha-dual':action==='kick'?'maliha-heavy':action==='focus'?'maliha-blossom':'maliha-light');
       if(this.rig==='maliha'&&(action==='focus'||action==='special'))this.afterimage();
       this.attack={name:action,move,t:0,hit:false};this.block=false;return true;
     }
@@ -119,7 +126,9 @@
       }
       if(!this.attack && !this.dodge && !this.stun){
         this.face=opponent.x>=this.x?1:-1;
+        const wasBlocking=this.block;
         this.block=!!controls.block;this.crouch=!!controls.crouch;
+        if(this.block&&!wasBlocking)B.audio.effect(this.rig==='afifa'?'afifa-shield':'maliha-guard');
         if(!this.block){
           const direction=(controls.right?1:0)-(controls.left?1:0);
           this.walking=!!direction;
@@ -128,7 +137,7 @@
           for(const action of ['dodge','jump','special','focus','heavy','kick','punch']){
             if(this.attack)break;
             const pressed=action==='heavy'?controls.punch&&controls.kick:controls[action];
-            if(pressed&&this.act(action,options)) break;
+            if(pressed&&this.act(action,options)){options.onAction?.(action);break;}
           }
         }
       } else {this.block=false;this.crouch=false;}
@@ -141,26 +150,27 @@
             a.hit=true;
             this.combo=this.comboTimer&&this.lastMove!==a.name?Math.min(3,this.combo+1):1;
             this.lastMove=a.name;this.comboTimer=.9;
-            opponent.receive(a.move.damage*(this.combo===3?1.12:1),this.face,a.name,this.rig);
+            const hit=opponent.receive(a.move.damage*(this.combo===3?1.12:1),this.face,a.name,this.rig,this.combo===3);
             if(a.name==='special'&&a.move.effect==='Character bonus'&&this.identity==='maliha'&&!opponent.block)opponent.stun=Math.max(opponent.stun,.38);
             if(a.name==='special'&&a.move.effect==='Slow')opponent.slow=.9;
-            this.scene.spark(opponent.x,385-opponent.y,this.color,a.name==='special');
+            if(hit)this.scene.impact(opponent.x,330-opponent.y,this.color,a.name,hit,this.combo===3);
           }
         }
         if(a.t>=a.move.startup+a.move.active+a.move.recovery) this.attack=null;
       }
       this.frameDt=dt;this.draw();
     }
-    receive(damage,direction,kind,sourceRig){
-      if(this.dodge>0) return;
+    receive(damage,direction,kind,sourceRig,critical){
+      if(this.dodge>0) return false;
       const blocked=this.block && this.face===-direction;
       const amount=(blocked?damage*.18:damage)*(this.ward ? .4 : 1);
       this.ward=false;this.hp=Math.max(0,this.hp-amount);
       this.x=clamp(this.x+direction*(blocked?8:19),65,895);
       this.flash=.12;
+      if(this.sprite&&this.rig)this.sprite.setTint(blocked?0xffdcac:0xffb5c2);
       if(!blocked){this.stun=kind==='special'?.25:.15;this.attack=null;}
-      B.audio.effect(blocked?'block':'hit');
-      if(!blocked&&kind==='special'&&B.settings.motion&&B.settings.quality!=='Low')this.scene.cameras.main.shake(sourceRig==='maliha'?170:120,sourceRig==='maliha'?.006:.003);
+      B.audio.effect(this.hp<=0?'ko':blocked?'block':critical?'critical':kind==='special'&&sourceRig==='afifa'?'magic-hit':['heavy','kick','focus','special'].includes(kind)?'heavy-hit':'light-hit');
+      return {type:blocked?'block':'hit',amount};
     }
     afterimage(){
       if(!this.rigTexture)return;
@@ -278,7 +288,7 @@
     const spell=B.data.spells[B.save.spell]||B.data.spells.bloom;
     let game,ended=false;
     class FightScene extends Phaser.Scene {
-      constructor(){super('fight');this.elapsed=0;this.aiWait=.4;this.phase=1;this.blockHold=0;}
+      constructor(){super('fight');this.elapsed=0;this.aiWait=.4;this.phase=1;this.blockHold=0;this.freeze=0;this.finishTime=0;}
       create(){
         this.textures.addCanvas('arena',B.arenaTexture(variant.arena));
         this.add.image(480,240,'arena').setDisplaySize(960,480);
@@ -316,11 +326,31 @@
         g.strokeCircle(0,0,big?24:11);
         this.tweens.add({targets:g,alpha:0,scale:1.5,duration:230,onComplete:()=>g.destroy()});
       }
+      impact(x,y,color,kind,hit,critical){
+        const heavy=['kick','focus','heavy','special'].includes(kind),ko=this.player.hp<=0||this.enemy.hp<=0;
+        this.freeze=Math.max(this.freeze,ko?.22:hit.type==='block'?.035:critical?.13:heavy?.095:.05);
+        this.spark(x,y,hit.type==='block'?'#e4c4a0':color,heavy||critical||ko);
+        const label=this.add.text(x,y-28,hit.type==='block'?'Guard':Math.round(hit.amount)+(critical?' CRIT':''),{
+          fontFamily:'Georgia, serif',fontSize:heavy||critical?'23px':'17px',color:hit.type==='block'?'#f4d2a4':'#ffe5e5',
+          stroke:'#35192c',strokeThickness:4
+        }).setOrigin(.5).setDepth(5);
+        this.tweens.add({targets:label,y:y-55,alpha:0,duration:520,onComplete:()=>label.destroy()});
+        if(B.settings.motion&&B.settings.quality!=='Low'&&(heavy||ko)){
+          this.cameras.main.shake(ko?240:135,ko?.008:critical?.006:.003);
+        }
+      }
       update(_,ms){
         if(ended||B.fightPaused||B.portraitBlocked()) return;
-        const dt=Math.min(.04,ms/1000);this.elapsed+=dt;
-        const controls={};Object.keys(B.data.keys).forEach(k=>controls[k]=B.input.has(k));
-        this.player.update(dt,this.enemy,controls,{weapon,spell,cost:spell.cost});
+        const dt=Math.min(.04,ms/1000);
+        if(this.finishTime>0){
+          this.finishTime-=dt;
+          if(this.finishTime<=0){ended=true;B.onFightEnd(id,this.enemy.hp<=0);}
+          return;
+        }
+        if(this.freeze>0){this.freeze=Math.max(0,this.freeze-dt);return;}
+        this.elapsed+=dt;
+        const controls={};Object.keys(B.data.keys).forEach(k=>controls[k]=['left','right','block','crouch'].includes(k)?B.input.has(k):B.input.pressed(k));
+        this.player.update(dt,this.enemy,controls,{weapon,spell,cost:spell.cost,onAction:a=>B.input.consume(a)});
         this.aiWait-=dt;
         const dist=this.player.x-this.enemy.x,abs=Math.abs(dist),behavior=variant.behavior;
         let ai={};
@@ -360,8 +390,7 @@
         }
         B.updateHud(this.player,this.enemy,this.elapsed,phase);
         if(this.player.hp<=0||this.enemy.hp<=0){
-          ended=true;const won=this.enemy.hp<=0;
-          setTimeout(()=>B.onFightEnd(id,won),0);
+          this.finishTime=1.15;B.input.reset();B.showKO?.(this.enemy.hp<=0);
         }
       }
     }
@@ -375,5 +404,5 @@
     });
     B.stopCombat=()=>{ended=true;game.destroy(true);B.input.reset();B.audio.mode='menu';B.releaseArt();};
   };
-  B.portraitBlocked=()=>matchMedia('(pointer: coarse)').matches && innerHeight>innerWidth;
+  B.portraitBlocked=()=>false;
 })();

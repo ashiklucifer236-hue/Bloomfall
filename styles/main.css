@@ -352,3 +352,108 @@ body[data-quality=Low] .petals { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Gesture ownership stays on controls. Page zoom and menu scrolling remain available. */
+button, a, select, input[type=checkbox], input[type=range] { touch-action: manipulation; }
+input, select, textarea { font-size: max(16px, 1em); }
+.selection-heading { margin-bottom: 14px; }
+.fighter-select { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,.85fr); min-height: clamp(300px,46vh,490px); border: 1px solid #674052; border-radius: 8px; overflow: hidden; background: #211520; }
+.fighter-stage { position: relative; overflow: hidden; min-height: 280px; isolation: isolate; background: #412333; }
+.fighter-stage canvas { position: absolute; width: 100%; height: 100%; object-fit: cover; animation: selection-drift 16s ease-in-out infinite alternate; }
+.fighter-stage img { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); height: 98%; max-width: 72%; object-fit: contain; filter: drop-shadow(0 8px 18px #180e19aa); animation: stage-arrive .38s ease-out both; }
+.stage-halo { position: absolute; inset: 12% 20%; border: 1px solid #f8adc66b; border-radius: 50%; box-shadow: 0 0 45px #e78ca733, inset 0 0 35px #e78ca72e; }
+.maliha .stage-halo { border-color: #c8a0db70; box-shadow: 0 0 45px #ab81c044; }
+.stage-index { position: absolute; top: 14px; left: 16px; font-size: 11px; letter-spacing: .16em; color: #f5cbd6; }
+.fighter-info { align-self: center; padding: clamp(18px,3vw,42px); }
+.fighter-info h2 { font: 400 clamp(36px,5vw,72px)/1 var(--serif); letter-spacing: -.05em; margin: 8px 0 2px; }
+.fighter-info em { color: var(--rose); font: 19px var(--serif); }
+.fighter-info p { color: #cbb8c3; line-height: 1.5; margin: 12px 0; max-width: 40em; }
+.ability-preview { display: grid; gap: 4px; color: #e4bccb; margin: 12px 0 18px; font-size: 13px; }
+.ability-preview small { letter-spacing: .14em; color: var(--muted); font-size: 10px; }
+.fighter-tabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-top: 12px; }
+.selection-page .fighter-tabs { margin: 0 0 12px; }
+.selection-mark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; color: #f5cad7; font: 18px var(--serif); letter-spacing: .14em; pointer-events: none; background: #160d1b55; animation: selection-open .85s ease both; }
+.selection-mark svg { width: 34px; height: 34px; }
+@keyframes selection-open { 0% { opacity: 0; } 24%,45% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+.fighter-tab { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 62px; padding: 5px 12px 5px 5px; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; text-align: left; }
+.fighter-tab.active { border-color: var(--rose); background: #382131; }
+.fighter-tab img { width: 48px; height: 48px; border-radius: 3px; object-fit: cover; object-position: top; background: #392333; }
+.fighter-tab span { display: grid; min-width: 0; gap: 2px; flex: 1; }
+.fighter-tab small { font-size: 10px; color: var(--muted); }
+.fighter-tab strong { font: 22px var(--serif); }
+.fighter-tab svg { color: var(--rose); flex: none; }
+@keyframes stage-arrive { from { opacity: .5; translate: 0 5px; } to { opacity: 1; translate: 0 0; } }
+.ko-overlay { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; background: radial-gradient(ellipse,#ecb1c34d,transparent 70%); }
+.ko-overlay[hidden] { display: none; }
+.ko-overlay span { font: italic 900 clamp(54px,13vw,170px)/1 var(--serif); letter-spacing: -.07em; color: #ffe0dd; text-shadow: 0 3px 0 #9c4764,0 0 28px #eb7d9d; animation: ko-in .55s cubic-bezier(.2,.8,.25,1) both; }
+.ko-overlay[data-outcome=loss] span { color: #e6c0d5; }
+@keyframes ko-in { 0% { opacity: 0; transform: scale(1.8) rotate(-5deg); } 45% { opacity: 1; transform: scale(.94) rotate(-3deg); } 100% { opacity: 1; transform: scale(1) rotate(-3deg); } }
+@media (max-width: 650px) {
+  .fighter-select { grid-template-columns: 1fr; min-height: 0; }
+  .fighter-stage { min-height: 0; height: clamp(190px,31dvh,310px); }
+  .fighter-info { padding: 14px 16px; }
+  .fighter-info h2 { font-size: 38px; margin-top: 3px; }
+  .fighter-info p { font-size: 14px; margin: 7px 0; }
+  .fighter-info .tags { margin: 7px 0; }
+  .ability-preview { margin: 8px 0 12px; }
+  .fighter-tab { gap: 6px; padding-right: 7px; }
+  .fighter-tab img { width: 38px; height: 42px; }
+  .fighter-tab small { font-size: 9px; }
+  .fighter-tab strong { font-size: 19px; }
+  .fighter-tab svg { width: 14px; }
+  .top-actions .icon-btn, .hero-caption .icon-btn { min-width: 44px; min-height: 44px; }
+  .btn, .tabs button, .text-btn, .skip-btn { min-height: 44px; }
+}
+@media (pointer: coarse), (max-width: 800px) {
+  .fight-shell { padding: 48px 0 calc(110px + env(safe-area-inset-bottom)); justify-content: center; }
+  .arena-frame { width: min(100%, calc((100dvh - 158px) * 2)); flex: none; }
+  .fight-top .icon-btn { width: 44px; height: 44px; }
+  .touch-controls { bottom: max(8px,env(safe-area-inset-bottom)); }
+  .touch-buttons { grid-template-columns: repeat(7, minmax(44px,52px)); gap: 5px; }
+  .touch-buttons button, .joystick { touch-action: none; -webkit-tap-highlight-color: transparent; }
+  .touch-buttons button { font-size: 11px; }
+  .joystick { width: 86px; }
+}
+@media (pointer: coarse) and (orientation: landscape), (max-width: 800px) and (orientation: landscape) {
+  .touch-buttons { grid-template-columns: repeat(7, minmax(44px,52px)); }
+}
+@media (pointer: coarse) and (orientation: portrait), (max-width: 800px) and (orientation: portrait) {
+  .fight-shell { padding: 48px 0 calc(190px + env(safe-area-inset-bottom)); }
+  .arena-frame { width: min(100%, calc((100dvh - 250px) * 2)); }
+  .touch-buttons { grid-template-columns: repeat(3, minmax(48px,54px)); gap: 5px; }
+  .joystick { width: clamp(78px,24vw,116px); }
+}
+@media (max-height: 420px) and (orientation: landscape) and (pointer: coarse) {
+  .fight-shell { padding-top: 44px; padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+  .arena-frame { width: min(100%,calc((100dvh - 116px) * 2)); }
+  .touch-controls { bottom: max(5px,env(safe-area-inset-bottom)); }
+  .joystick { width: 58px; }
+}
+.mobile-arena-note { display: none; }
+@media (pointer: coarse), (max-width: 800px) {
+  .fight-shell { background: radial-gradient(ellipse at 50% 45%,#352033 0%,#1b1321 42%,#100c16 78%); -webkit-touch-callout: none; }
+  .joystick::after { content: 'MOVE'; position: absolute; top: calc(100% + 3px); color: #d3a5b8; font-size: 9px; letter-spacing: .14em; }
+}
+@media (orientation: landscape) and (min-width: 650px) and (pointer: coarse),
+       (orientation: landscape) and (min-width: 650px) and (max-width: 800px) {
+  .fight-shell { padding: 48px 0 12px; }
+  .arena-frame { width: min(calc(100% - 232px),calc((100dvh - 64px) * 2)); }
+  .touch-controls { top: 52%; bottom: auto; transform: translateY(-50%); left: max(10px,env(safe-area-inset-left)); right: max(10px,env(safe-area-inset-right)); }
+  .touch-buttons { grid-template-columns: repeat(2,46px); gap: 5px; }
+  .joystick { width: 84px; }
+}
+@media (pointer: coarse) and (orientation: portrait),
+       (max-width: 800px) and (orientation: portrait) {
+  .fight-shell { justify-content: flex-start; padding: clamp(76px,15dvh,145px) 0 190px; }
+  .arena-frame { width: min(100%,calc((100dvh - 300px) * 2)); }
+  .touch-controls { bottom: max(24px,env(safe-area-inset-bottom)); }
+  .touch-buttons { grid-template-columns: repeat(3,minmax(50px,60px)); gap: 7px; }
+  .joystick { width: clamp(82px,27vw,120px); }
+  .mobile-arena-note { position: absolute; top: max(53%,calc(clamp(76px,15dvh,145px) + min(50vw,100dvh - 300px) + 8px)); display: grid; gap: 4px; text-align: center; color: #d7b3c3; }
+  .mobile-arena-note strong { font: 20px var(--serif); }
+  .mobile-arena-note span { font-size: 12px; color: var(--muted); }
+}
+@media (max-width: 350px) and (orientation: portrait) {
+  .touch-buttons { grid-template-columns: repeat(3,48px); gap: 5px; }
+  .touch-controls { left: 10px; right: 10px; }
+}

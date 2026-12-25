@@ -44,13 +44,23 @@
     <div class="link-grid">${nav.map(([key,icon,title,sub])=>`<button class="link-card" data-action="archive" data-id="${key}"><span class="card-icon">${I(icon,25)}</span><span class="card-copy"><strong>${title}</strong><small>${sub}</small></span><span class="card-arrow">${I('chevron',15)}</span></button>`).join('')}</div></section>`,'home');
   }
   function selection(){
-    B.audio.mode='selection';
-    mount(`<div class="page-heading"><div class="eyebrow"><span class="rule"></span> NEW JOURNEY</div><h1>Choose your fighter</h1><p>Your choice shapes the opening story and the rival you meet first.</p>
-      <button class="text-btn" data-action="reveal-start">↺ Rewatch character introductions</button></div>
-    <div class="selection-grid">${Object.entries(d.characters).map(([id,c],i)=>`<button class="select-card ${state.selection===id?'selected':''}" data-action="choose" data-id="${id}" aria-pressed="${state.selection===id}">
-      <div class="select-art"><canvas data-arena="${id==='afifa'?0:2}"></canvas>${petals()}<img src="${art(id)}" alt=""><span class="select-number">0${i+1}</span><span class="select-check">${state.selection===id?I('check',18):I('diamond',18)}</span></div>
-      <div class="select-info"><div class="eyebrow">${c.role}</div><h2>${c.name}</h2><em>${c.title}</em><p>${c.description}</p><div class="tags"><span>${c.style}</span><span>${c.weapon}</span></div><small>${c.abilities.join(' · ')}</small></div></button>`).join('')}</div>
-    <div class="page-actions">${btn('Back','home','secondary','left')}${btn('Begin as '+d.characters[state.selection].name,'begin','primary','arrow')}</div>`,'inner');
+    const id=state.selection,c=d.characters[id];B.audio.mode='selection-'+id;
+    mount(`<div class="page-heading selection-heading"><div class="eyebrow"><span class="rule"></span> BLOOMFALL · NEW JOURNEY</div>
+      <h1>Choose your fighter</h1></div>
+      <div class="fighter-tabs" aria-label="Choose a fighter">${Object.entries(d.characters).map(([key,v],i)=>`<button class="fighter-tab ${key===id?'active':''}" data-action="choose" data-id="${key}" aria-pressed="${key===id}">
+        <img src="${art(key,'portrait')}" alt=""><span><small>0${i+1} · ${v.role}</small><strong>${v.name}</strong></span>${key===id?I('check',18):I('chevron',18)}</button>`).join('')}</div>
+      <section class="fighter-select ${id}" aria-label="Character selection">
+        <div class="fighter-stage"><canvas data-arena="${id==='afifa'?0:2}"></canvas>${petals()}
+          <div class="stage-halo"></div><img src="${art(id)}" alt="${c.name} character artwork">
+          ${state.selectionOpening?'<div class="selection-mark" aria-hidden="true">'+F+' BLOOMFALL</div>':''}
+          <span class="stage-index">${id==='afifa'?'01':'02'} / 02</span></div>
+        <div class="fighter-info"><div class="eyebrow">${c.role}</div><h2>${c.name}</h2><em>${c.title}</em>
+          <p>${c.description}</p><div class="tags"><span>${c.style}</span><span>${c.weapon}</span></div>
+          <div class="ability-preview"><small>ABILITIES</small><span>${c.abilities.join(' · ')}</span></div>
+          ${btn('Begin as '+c.name,'begin','primary','arrow')}</div>
+      </section>
+      <div class="page-actions">${btn('Back','home','secondary','left')}<button class="text-btn" data-action="reveal-start">↺ Watch full introductions</button></div>`,'inner selection-page');
+    state.selectionOpening=false;
   }
   function makeFrames(id){
     const rival=id==='afifa'?'maliha':'afifa';
@@ -79,7 +89,7 @@
       <div class="trailer-light"></div>${petals()}${figure}
       ${f.shot===1?`<div class="trailer-detail ${f.id}" style="--detail-art:url('${art(f.id)}')"><span>${d.characters[f.id].weapon}</span></div>`:''}
       <div class="trailer-top"><span class="trailer-brand">${F} BLOOMFALL</span><div>
-        <button class="skip-btn" data-action="reveal-voice">${B.settings.trailerVoice?'Voice on':'Voice off'}</button>
+        <button class="skip-btn" data-action="reveal-voice" ${Object.keys(B.voices||{}).length?'':'disabled'}>${Object.keys(B.voices||{}).length?(B.settings.trailerVoice?'Voice on':'Voice off'):'Voice unavailable'}</button>
         <button class="skip-btn" data-action="cine-skip">Skip introductions</button></div></div>
       <div class="trailer-copy"><div class="eyebrow"><span class="rule"></span> CHARACTER ${af?'01':'02'} · ${f.chapter}</div>
       <h1>${f.title}</h1>${f.shot===3?`<div class="trailer-role">${f.role}</div>`:''}
@@ -116,7 +126,7 @@
         state.timer=setTimeout(nextFrame,Math.max(1400,min-(performance.now()-started)));
       }
     });
-    if(B.settings.motion)state.timer=setTimeout(nextFrame,spoken?18000:8000);
+    state.timer=setTimeout(nextFrame,spoken?12000:4600);
   }
   function showFrame(){
     clearTimeout(state.timer);
@@ -147,6 +157,31 @@
     } else if(state.cineMode==='entrance') startFight();
     else if(state.cineMode==='victory') map();
     else home();
+  }
+  function showcase(){
+    const id=B.save.character,c=d.characters[id];state.page='showcase';B.audio.mode='reveal-'+id;
+    app.innerHTML=`<main class="trailer showcase ${id}"><div class="trailer-bg"><canvas data-arena="${id==='afifa'?0:2}"></canvas></div>
+      <div class="trailer-light"></div>${petals()}<div class="trailer-stage rig-stage"><canvas class="trailer-rig" width="880" height="800"></canvas><canvas class="trailer-fx" width="880" height="800"></canvas></div>
+      <div class="trailer-top"><span class="trailer-brand">${F} BLOOMFALL</span><button class="skip-btn" data-action="showcase-skip">Enter battle ${I('arrow',16)}</button></div>
+      <div class="trailer-copy"><div class="eyebrow"><span class="rule"></span> ${c.role}</div><h1>${c.name}</h1><p class="trailer-subtitle">${B.reveals[id][2][1]}</p>
+      <div class="trailer-controls">${btn('Enter battle','showcase-skip','primary','arrow')}</div></div></main>`;
+    B.mountArt();B.audio.effect(id==='afifa'?'afifa-palette':'maliha-blossom');
+    const rig=app.querySelector('.trailer-rig'),fx=app.querySelector('.trailer-fx'),r=rig.getContext('2d'),v=fx.getContext('2d'),start=performance.now();
+    r.setTransform(2,0,0,2,0,0);v.setTransform(2,0,0,2,0,0);let last=0;
+    const animate=now=>{
+      if(!rig.isConnected)return;
+      if(now-last>32){const t=(now-start)/1000,p=B.showcaseMotion(id,B.settings.motion?Math.min(1,t/3.6):.62,t);
+        r.clearRect(0,0,440,400);v.clearRect(0,0,440,400);B.drawRig(r,id,p,t);B.drawShowcaseFX(v,id,p,t);last=now;}
+      requestAnimationFrame(animate);
+    };requestAnimationFrame(animate);
+    const spoken=B.trailerNarrate(id,2,B.reveals[id][2][1],()=>{
+      if(state.page==='showcase'){clearTimeout(state.timer);state.timer=setTimeout(enterShowcaseBattle,Math.max(0,3000-(performance.now()-start)));}
+    });
+    state.timer=setTimeout(enterShowcaseBattle,spoken?8000:3800);
+  }
+  function enterShowcaseBattle(){
+    if(state.page!=='showcase')return;
+    clearTimeout(state.timer);B.stopNarration();startFight();
   }
   function rivalName(key){
     if(!B.save&&['echo','glassEcho'].includes(key))return 'Primary rival';
@@ -234,19 +269,26 @@
       <div class="fight-hud"><div class="hud-side"><strong>${c.name}</strong><div class="bar"><i id="player-hp"></i></div><div class="energy"><i id="player-energy"></i></div></div>
       <span class="hud-center" id="fight-phase">I</span>
       <span class="combat-feedback" id="combat-feedback"></span>
-      <div class="hud-side enemy-hud"><strong>${rivalName(state.mission)}</strong><div class="bar"><i id="enemy-hp"></i></div></div></div></div>
+      <div class="hud-side enemy-hud"><strong>${rivalName(state.mission)}</strong><div class="bar"><i id="enemy-hp"></i></div></div></div>
+      <div class="ko-overlay" aria-live="assertive" hidden><span></span></div></div>
+      <div class="mobile-arena-note"><strong>Landscape view</strong><span>Rotate for a wider arena</span></div>
       <div class="touch-controls" aria-label="Touch fighting controls">
         <div class="joystick" id="joystick" aria-label="Movement joystick"><span class="joy-cross"></span><i class="joy-knob"></i></div>
         <div class="touch-buttons">${[['punch','Punch'],['kick','Kick'],['focus','Weapon'],['block','Block'],['jump','Jump'],['dodge','Dodge'],['special','Special']].map(([key,label])=>`<button data-touch="${key}" class="touch-${key}">${label}</button>`).join('')}</div>
       </div>
       <div class="keyboard-hints">${keyboardHints()}<span><kbd>${B.keyLabel(B.settings.keys.punch)} + ${B.keyLabel(B.settings.keys.kick)}</kbd> Heavy</span></div>
-      <div class="orientation"><div class="rotate-phone">▯</div><h2>Turn to landscape</h2><p>Rotate your device to enter the arena.</p>${btn('Return to atlas','leave-fight','secondary','left')}</div>
     </main>`;
     attachTouch();
+    document.querySelector('.fight-shell').addEventListener('contextmenu',e=>e.preventDefault());
     try {await B.startCombat(state.mission,document.getElementById('arena-canvas'));}
     catch(e){console.error(e);result(false,'The arena could not load. Return to the atlas and try again.');}
   }
   let lastHud=0;
+  B.showKO=won=>{
+    const el=document.querySelector('.ko-overlay');if(!el)return;
+    el.querySelector('span').textContent='K.O.';el.dataset.outcome=won?'win':'loss';el.hidden=false;
+    const hp=document.getElementById(won?'enemy-hp':'player-hp');if(hp)hp.style.width='0%';
+  };
   B.updateHud=(p,e,time,phase)=>{
     const now=performance.now();if(now-lastHud<65)return;lastHud=now;
     const set=(id,v)=>{const el=document.getElementById(id);if(el)el.style.width=v+'%';};
@@ -311,11 +353,11 @@
     if(state.page==='fight'){B.fightPaused=true;B.input.reset();}
     dialog('Settings',`<div class="setting-group"><h3>Audio</h3>
       <label class="range-label">Music <output id="music-value">${Math.round(B.settings.music*100)}%</output><input type="range" min="0" max="100" value="${Math.round(B.settings.music*100)}" data-setting="music"></label>
-      <label class="range-label">Voice <output id="voice-value">${Math.round(B.settings.voice*100)}%</output><input type="range" min="0" max="100" value="${Math.round(B.settings.voice*100)}" data-setting="voice"></label>
-      <label class="range-label">Sound effects <output id="sfx-value">${Math.round(B.settings.sfx*100)}%</output><input type="range" min="0" max="100" value="${Math.round(B.settings.sfx*100)}" data-setting="sfx"></label></div>
+      ${[['combat','Combat'],['abilities','Abilities'],['ui','Interface'],['voice','Voice narration']].map(([k,label])=>`<label class="range-label">${label} <output id="${k}-value">${Math.round(B.settings[k]*100)}%</output><input type="range" min="0" max="100" value="${Math.round(B.settings[k]*100)}" data-setting="${k}"></label>`).join('')}</div>
       <div class="setting-group"><h3>Display</h3><label class="setting-line">Graphics quality <select data-setting="quality">${['Low','Medium','High'].map(x=>`<option ${x===B.settings.quality?'selected':''}>${x}</option>`).join('')}</select></label>
       <label class="setting-line">Cinematic motion and auto-advance <input type="checkbox" data-setting="motion" ${B.settings.motion?'checked':''}></label>
       <label class="setting-line">Character introduction voice <input type="checkbox" data-setting="trailerVoice" ${B.settings.trailerVoice?'checked':''}></label>
+      ${Object.keys(B.voices||{}).length?'':'<p class="muted">Character voice recordings are not installed. Introductions use subtitles until recordings are added.</p>'}
       ${'speechSynthesis' in window?`<label class="setting-line">Read story aloud <input type="checkbox" data-setting="narration" ${B.settings.narration?'checked':''}></label>`:''}</div>
       <div class="setting-group"><h3>Keyboard controls</h3><p class="muted">Select a key to rebind it.</p><div class="binding-grid">
       ${Object.entries(B.settings.keys).map(([k,code])=>`<button class="binding" data-action="bind" data-id="${k}"><span>${d.labels[k]}</span><kbd>${B.keyLabel(code)}</kbd></button>`).join('')}</div></div>
@@ -339,24 +381,24 @@
     state.page='map';map();
   }
   function begin(){
-    closeModal();B.newSave(state.selection);state.mission='echo';B.audio.mode='story';
-    cinematic(makeFrames(state.selection),'opening');
+    closeModal();B.newSave(state.selection);B.save.introDone=true;B.persist();state.mission='echo';showcase();
   }
   app.addEventListener('click',handle);
   modal.addEventListener('click',handle);
   function handle(e){
     const el=e.target.closest('[data-action]');if(!el)return;
     const action=el.dataset.action,id=el.dataset.id;
-    B.audio.effect();
+    if(action!=='choose')B.audio.effect();
     switch(action){
       case 'home': if(state.page==='fight')confirmDialog('Leave encounter?','Current fight progress will be lost.','confirm-home','Leave');else goHome();break;
       case 'preview': state.preview=state.preview==='afifa'?'maliha':'afifa';home();break;
-      case 'select': closeModal();state.selection=state.preview;startReveals();break;
+      case 'select': closeModal();B.stopNarration();state.selection=state.preview;state.selectionOpening=true;state.page='select';selection();break;
       case 'reveal-start': startReveals();break;
       case 'reveal-replay': state.scene=state.frames[state.scene].id==='afifa'?0:4;showFrame();break;
       case 'reveal-next-character': state.scene=4;showFrame();break;
       case 'reveal-voice': B.settings.trailerVoice=!B.settings.trailerVoice;B.saveSettings();showFrame();break;
-      case 'choose': state.selection=id;B.audio.effect('select-'+id);selection();break;
+      case 'choose': state.selection=id;B.audio.effect('select-'+id);selection();app.querySelector('[data-action="choose"][data-id="'+id+'"]')?.focus({preventScroll:true});break;
+      case 'showcase-skip': enterShowcaseBattle();break;
       case 'begin': if(B.hasStoredSave)confirmDialog('Begin a new journey?','Starting over replaces the current local journey.','confirm-begin','Start new game');else begin();break;
       case 'confirm-begin': begin();break;
       case 'continue': continueGame();break;
@@ -392,7 +434,7 @@
   }
   modal.addEventListener('input',e=>{
     const k=e.target.dataset.setting;if(!k)return;
-    if(k==='music'||k==='sfx'||k==='voice'){B.settings[k]=Number(e.target.value)/100;const out=document.getElementById(k+'-value');if(out)out.textContent=e.target.value+'%';B.audio.volume();}
+    if(['music','combat','abilities','ui','voice'].includes(k)){B.settings[k]=Number(e.target.value)/100;const out=document.getElementById(k+'-value');if(out)out.textContent=e.target.value+'%';B.audio.volume();}
     else if(k==='motion')B.settings.motion=e.target.checked;
     else if(k==='narration'){B.settings.narration=e.target.checked;if(!e.target.checked)B.stopNarration();}
     else if(k==='trailerVoice'){B.settings.trailerVoice=e.target.checked;if(!e.target.checked)B.stopNarration();}
