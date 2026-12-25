@@ -18,4 +18,13 @@
     id,title,text,shot,kind:'reveal',chapter:id==='afifa'?'The Moonlight Mage':'The Quiet Revolution',
     role:id==='afifa'?'MAGE / SUPPORT':'DUELIST / CONTROLLER',arena:id==='afifa'?0:2
   })));
+  // Optional recordings use tanha-0 and priya-0 in the voice manifest.
+  B.rivalReveals={
+    tanha:['The Shadow Weaver','Tanha shifts through openings, tracing violet arcs across the field.'],
+    priya:['The Solar Flare','Priya gathers radiant energy to hold her ground.']
+  };
+  B.rivalStoryFrames=id=>{
+    const c=B.data.rivals[id],arena=id==='tanha'?1:2;
+    return c.story.map(([title,text])=>({id,title,text,chapter:c.title,arena}));
+  };
 })();

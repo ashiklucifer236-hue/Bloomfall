@@ -24,6 +24,29 @@ Bloom.data = {
       ]
     }
   },
+  // Archive profiles stay separate from the two selectable leads.
+  rivals: {
+    tanha: {
+      name:'Tanha', title:'The Shadow Weaver', role:'Assassin / Controller',
+      style:'Fast · Evasive', color:'#a78ad9', faction:'The Ember Collective',
+      weapon:'Void Crescents', abilities:['Shadow Step','Crescent Veil','Void Spiral'],
+      description:'A shadow-weaver who uses quick changes of position to control the field.',
+      story:[
+        ['The shadow survey','Tanha charts fractures from the Ash Observatory, keeping her maps close until a visitor earns her trust.'],
+        ['A path through the veil','Her crescent relics leave violet trails as she moves between openings. She tests each traveler before sharing a route.']
+      ]
+    },
+    priya: {
+      name:'Priya', title:'The Solar Flare', role:'Support / Controller',
+      style:'Radiant · Area control', color:'#f2b45f', faction:'Spirited Determined',
+      weapon:'Solar Catalyst', abilities:['Solar Burst','Eclipse Guard','Flare Ring'],
+      description:'An eclipse catalyst who uses radiant energy to hold space and break an opponent’s guard.',
+      story:[
+        ['The solar archive','Priya protects the archive of discarded histories, preserving the ones that might otherwise disappear.'],
+        ['The eclipse catalyst','Her golden relics gather light into wide bursts. She guards the archive until its histories can safely be shared.']
+      ]
+    }
+  },
   variants: {
     echo: {
       identity: 'Primary rival', title: 'The Glass Garden Echo', realm: 'Glass Garden', arena: 0,
@@ -32,15 +55,15 @@ Bloom.data = {
       reward: 'glass', requirement: 0
     },
     tanha: {
-      identity: 'Tanha', title: 'The Ash Observatory', realm: 'Ash Observatory', arena: 1,
+      identity: 'Tanha', fighter:'tanha', title: 'The Ash Observatory', realm: 'Ash Observatory', arena: 1,
       description: 'Tanha charts the fractures from an observatory above the ash fields. She tests every visitor before sharing her maps.',
-      style: 'Aggressive / pressure', difficulty: 'II', behavior: 'aggressive', color: '#f0a07b',
+      style: 'Aggressive / pressure', difficulty: 'II', behavior: 'aggressive', color: '#a78ad9',
       reward: 'ember', requirement: 1
     },
     priya: {
-      identity: 'Priya', title: 'The Violet Archive', realm: 'Violet Archive', arena: 2,
+      identity: 'Priya', fighter:'priya', title: 'The Violet Archive', realm: 'Violet Archive', arena: 2,
       description: 'Priya guards an archive of discarded histories. She moves between echoes, unwilling to let another timeline vanish.',
-      style: 'Tactical / distance', difficulty: 'III', behavior: 'tactical', color: '#b394e8',
+      style: 'Tactical / distance', difficulty: 'III', behavior: 'tactical', color: '#f2b45f',
       reward: 'violet', requirement: 2
     },
     villain: {
@@ -56,15 +79,15 @@ Bloom.data = {
       reward: 'glass', requirement: 1, challenge: true
     },
     tanhaAsh: {
-      identity: 'Tanha', title: 'The Cinder Survey', realm: 'Ash Observatory', arena: 1,
+      identity: 'Tanha', fighter:'tanha', title: 'The Cinder Survey', realm: 'Ash Observatory', arena: 1,
       description: 'A surveyor from a branch where the observatory fell. She protects the last map from a distance.',
-      style: 'Tactical / distance', difficulty: 'III', behavior: 'tactical', color: '#e8b078',
+      style: 'Tactical / distance', difficulty: 'III', behavior: 'tactical', color: '#a78ad9',
       reward: 'ember', requirement: 2, challenge: true
     },
     priyaNight: {
-      identity: 'Priya', title: 'The Night Index', realm: 'Violet Archive', arena: 2,
+      identity: 'Priya', fighter:'priya', title: 'The Night Index', realm: 'Violet Archive', arena: 2,
       description: 'An archivist who learned to hold the line while the night rearranges the shelves around her.',
-      style: 'Defensive / counter', difficulty: 'IV', behavior: 'defensive', color: '#c39cef',
+      style: 'Defensive / counter', difficulty: 'IV', behavior: 'defensive', color: '#f2b45f',
       reward: 'violet', requirement: 3, challenge: true
     }
   },
@@ -73,6 +96,9 @@ Bloom.data = {
     echo:'The garden gates open in the reflection. The first echo leaves a fragment of glass and a question about the histories beyond it.',
     tanha:'The observatory map reveals a route through the ash fields. One of its stars points toward the Violet Archive.',
     priya:'The archive releases the last missing history. Three rival echoes have settled, and the center of the veil is within reach.',
+    tanhaAsh:'The cinder survey preserves a second route through the fallen observatory.',
+    priyaNight:'The Night Index settles, keeping its remaining histories safe in the archive.',
+    glassEcho:'The unsealed garden remains open to travelers crossing the veil.',
     villain:'The final fracture closes. Across the veil, the lives that once seemed incompatible can begin to shape a shared future.'
   },
   weapons: {

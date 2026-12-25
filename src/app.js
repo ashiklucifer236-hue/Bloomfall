@@ -35,7 +35,7 @@
       <div class="hero-copy"><div class="eyebrow"><span class="rule"></span> A CINEMATIC FIGHTING GAME</div>
       <h1>The Fractured<br><em>Veil</em></h1>
       <p>Two lives. Countless timelines. Choose your fighter and uncover the truth behind a world in bloom.</p>
-      <div class="hero-actions">${btn('New Game','select','primary','arrow')}${btn('Continue','continue','secondary','play')}</div>
+      <div class="hero-actions">${btn('New Game','select','primary','arrow')}${btn('Continue','continue','secondary','play')}${btn('Replay introduction','replay-intro','secondary','play')}</div>
       <div class="hero-note">${I(B.save?'check':'diamond',14)} ${B.save?'Journey saved on this device':'A new journey awaits'}</div></div>
       <div class="hero-caption"><div><small>CHARACTER STUDY</small><strong>${c.name}</strong></div><span class="caption-index">${id==='afifa'?'01':'02'} / 02</span>
       <button class="icon-btn" data-action="preview" aria-label="Preview ${d.characters[other].name}">${I('arrow',18)}</button></div>
@@ -132,7 +132,10 @@
     clearTimeout(state.timer);
     const f=state.frames[state.scene],total=state.frames.length;
     if(f.kind==='reveal'){revealFrame(f);return;}
-    B.narrate(f.title+'. '+f.text);
+    if(f.voice){
+      B.audio.reveal(f.id,0);
+      if(!B.trailerNarrate(f.id,0,f.text,()=>{}))B.narrate(f.title+'. '+f.text);
+    }else B.narrate(f.title+'. '+f.text);
     mount(`<section class="cinematic">${safeBackdrop(f)}
       <div class="cine-content"><div class="eyebrow"><span class="rule"></span> ${f.chapter}</div><h1>${f.title}</h1><p>${f.text}</p>
       <div class="cine-controls"><span class="scene-count">${String(state.scene+1).padStart(2,'0')} / ${String(total).padStart(2,'0')}</span>
@@ -156,6 +159,7 @@
       state.page='select';selection();
     } else if(state.cineMode==='entrance') startFight();
     else if(state.cineMode==='victory') map();
+    else if(state.cineMode==='replay'&&state.replayArchive){state.page='archive';B.audio.mode='menu';archive();}
     else home();
   }
   function showcase(){
@@ -189,7 +193,7 @@
   }
   function currentIndex(){return B.save?B.save.completed.length:0;}
   function map(){
-    B.audio.mode='menu';
+    state.page='map';B.audio.mode='menu';
     const count=currentIndex(),v=d.variants[state.mission]||d.variants.echo;
     const ids=[...d.campaign,'glassEcho','tanhaAsh','priyaNight'];
     const ready=B.unlocked(v);
@@ -207,10 +211,9 @@
     <div class="page-actions">${btn('Main menu','home','secondary','left')}${btn('Equipment','equipment','secondary','armory')}</div>`,'inner');
   }
   function entrance(){
-    const id=state.mission,v=d.variants[id],figure=id==='echo'?(B.save.character==='afifa'?'maliha':'afifa'):B.save.character;
-    const frame={id:figure,title:v.title,text:v.description+' '+v.style+'.',chapter:rivalName(id)+' · '+v.realm,arena:v.arena};
-    // Unprovided rival models stay abstract in the combat stage and use a realm-only entrance.
-    if(id!=='echo') frame.id=null;
+    const id=state.mission,v=d.variants[id],figure=B.rivalFighter(id);
+    const frame={id:figure,title:v.title,text:B.rivalReveals[figure]?.[1]||v.description+' '+v.style+'.',
+      chapter:rivalName(id)+' · '+v.realm,arena:v.arena,voice:!!B.rivalReveals[figure]};
     const frames=id==='villain'?[
       {id:null,title:'The center of the veil',text:'Three rival histories have settled. At the center of the fracture, their separate memories converge.',chapter:'FINAL CHAPTER',arena:3},
       {id:null,title:'The last threshold',text:'A presence waits beyond the threshold. Every path through the veil has led to this moment.',chapter:'FINAL CHAPTER',arena:3},
@@ -220,16 +223,20 @@
   }
   const safeBackdrop=(f)=>f.id?backdrop(f.id,f.arena):`<div class="scene-art"><canvas data-arena="${f.arena}"></canvas>${petals()}<div class="placeholder-seal">${F}<small>MODEL PENDING</small></div></div>`;
   function archive(){
-    const tab=state.archive,items=tab==='characters'?Object.keys(d.characters):tab==='rivals'?Object.keys(d.variants):tab==='weapons'?Object.keys(d.weapons):tab==='spells'?Object.keys(d.spells):['afifa','maliha','opening',...(B.save?.completed||[]).map(k=>'record-'+k)];
+    const profiles={...d.characters,...d.rivals};
+    const tab=state.archive,items=tab==='characters'?Object.keys(profiles):tab==='rivals'?Object.keys(d.variants):tab==='weapons'?Object.keys(d.weapons):tab==='spells'?Object.keys(d.spells):[...Object.keys(profiles),'opening',...[...(B.save?.completed||[]),...(B.save?.challenges||[])].map(k=>'record-'+k)];
     if(!items.includes(state.item)) state.item=items[0];
     const key=state.item;
     let content='';
     if(tab==='characters'){
-      const c=d.characters[key];content=`<div class="profile-layout"><div class="profile-art"><img src="${art(key)}" alt="${c.name}"></div>
+      const c=profiles[key];content=`<div class="profile-layout"><div class="profile-art"><img src="${art(key)}" alt="${c.name}"></div>
       <div><div class="eyebrow">${c.faction} · ${c.role}</div><h2>${c.name}</h2><em>${c.title}</em><p>${c.description}</p>
       <div class="tags"><span>${c.style}</span><span>${c.weapon}</span></div><h3>Abilities</h3><p>${c.abilities.join(' · ')}</p></div></div>`;
     } else if(tab==='rivals'){
-      const v=d.variants[key];content=`<div class="detail-art"><canvas data-arena="${v.arena}"></canvas></div><div class="detail-copy"><div class="eyebrow">${rivalName(key)} · ${v.style}</div><h2>${v.title}</h2><p>${v.description}</p><div class="tags"><span>Difficulty ${v.difficulty}</span><span>${v.requirement} victories required</span></div>${!['echo','glassEcho'].includes(key)?'<p class="muted">Character artwork pending. Combat uses an abstract placeholder.</p>':''}</div>`;
+      const v=d.variants[key],fighter=v.fighter;
+      content=`<div class="detail-art ${fighter?'rival-archive-art':''}"><canvas data-arena="${v.arena}"></canvas>${fighter?`<img src="${art(fighter)}" alt="${profiles[fighter].name}">`:''}</div>
+        <div class="detail-copy"><div class="eyebrow">${rivalName(key)} · ${v.style}</div><h2>${v.title}</h2><p>${v.description}</p><div class="tags"><span>Difficulty ${v.difficulty}</span><span>${v.requirement} victories required</span></div>
+        ${fighter?`<p>${profiles[fighter].weapon} · ${profiles[fighter].abilities.join(' · ')}</p>`:!['echo','glassEcho'].includes(key)&&!B.atlases[key]?'<p class="muted">Character artwork pending. Combat uses an abstract placeholder.</p>':''}</div>`;
     } else if(tab==='weapons'||tab==='spells'){
       const v=d[tab][key],unlocked=B.unlocked(v),equipped=B.save&&(tab==='weapons'?B.save.weapon:B.save.spell)===key;
       content=`<div class="inventory-detail"><div class="relic-art">${B.relicArt(items.indexOf(key))}</div>
@@ -239,14 +246,14 @@
       ${equipped?'<p class="equipped">Equipped</p>':!B.save&&v.requires===0?'<p class="muted">Start a journey to equip this item.</p>':unlocked?btn('Equip','equip','primary','check'):'<p class="locked-note">Requires '+v.requires+' victories</p>'}</div>`;
     } else {
       const record=key.startsWith('record-')?key.slice(7):null;
-      content=`<div class="detail-copy"><div class="eyebrow">STORY RECORD</div><h2>${record?d.variants[record].title:key==='opening'?'The Fractured Veil':d.characters[key].name+'’s story'}</h2>
-      <p>${record?d.victories[record]:key==='opening'?'The opening sequence follows the chosen character, the other path, and the first fracture.':d.characters[key].story[0][1]}</p>
+      content=`<div class="detail-copy"><div class="eyebrow">STORY RECORD</div><h2>${record?d.variants[record].title:key==='opening'?'The Fractured Veil':profiles[key].name+'’s story'}</h2>
+      <p>${record?d.victories[record]:key==='opening'?'The opening sequence follows the chosen character, the other path, and the first fracture.':profiles[key].story[0][1]}</p>
       ${btn('View sequence','replay','primary','play')}</div>`;
     }
     mount(`<div class="page-heading"><div class="eyebrow"><span class="rule"></span> COLLECTION</div><h1>${nav.find(n=>n[0]===tab)[2]}</h1></div>
       <div class="tabs">${nav.map(([k,,title])=>`<button class="${k===tab?'active':''}" data-action="archive" data-id="${k}">${title}</button>`).join('')}</div>
       <div class="campaign-layout"><div class="mission-list">${items.map(k=>{
-        const v=d[tab==='story'?'characters':tab][k],label=k.startsWith('record-')?d.variants[k.slice(7)].title+' · Victory':k==='opening'?'Opening sequence':v.name||v.title;
+        const v=['story','characters'].includes(tab)?profiles[k]:(tab==='rivals'?d.variants:d[tab])[k],label=k.startsWith('record-')?d.variants[k.slice(7)].title+' · Victory':k==='opening'?'Opening sequence':v.name||v.title;
         return `<button class="mission-row ${k===key?'selected':''}" data-action="item" data-id="${k}"><strong>${label}</strong>${I('chevron',16)}</button>`;
       }).join('')}</div><section class="detail-panel">${content}</section></div>
       <div class="page-actions">${btn(state.fromMap?'Timeline atlas':'Back',state.fromMap?'map':'home','secondary','left')}</div>`,'inner');
@@ -255,7 +262,7 @@
     return Object.entries(B.settings.keys).map(([k,code])=>`<span><kbd>${B.keyLabel(code)}</kbd> ${d.labels[k]}</span>`).join('');
   }
   function victoryFrames(id){
-    const frames=[{id:B.save.character,title:id==='villain'?'A world in bloom':d.variants[id].title,text:d.victories[id]||'The challenge echo settles, leaving its history safe within the atlas.',chapter:id==='villain'?'EPILOGUE':'VICTORY RECORD',arena:d.variants[id].arena}];
+    const frames=[{id:B.rivalFighter(id)||B.save.character,title:id==='villain'?'A world in bloom':d.variants[id].title,text:d.victories[id]||'The challenge echo settles, leaving its history safe within the atlas.',chapter:id==='villain'?'EPILOGUE':'VICTORY RECORD',arena:d.variants[id].arena}];
     if(id==='villain')frames.push({id:B.save.character==='afifa'?'maliha':'afifa',title:'The path ahead',text:'The other path remains its own story. Somewhere beyond the last gate, two choices can finally meet.',chapter:'EPILOGUE',arena:2});
     return frames;
   }
@@ -264,7 +271,7 @@
     const v=d.variants[state.mission],c=d.characters[B.save.character];
     app.innerHTML=`<main class="fight-shell">
       <div class="fight-top"><button class="icon-btn" data-action="pause" aria-label="Pause game">${I('pause',20)}</button>
-      <div><small>CAMPAIGN ENCOUNTER${state.mission!=='echo'&&!B.atlases[state.mission]?' · MODEL PENDING':''}</small><strong>${v.title}</strong></div><span class="fight-quality" title="${B.settings.quality} graphics">${I('armory',15)} ${B.weaponName(B.save.weapon)}</span></div>
+      <div><small>CAMPAIGN ENCOUNTER${!B.rivalFighter(state.mission)&&!B.atlases[state.mission]?' · MODEL PENDING':''}</small><strong>${v.title}</strong></div><span class="fight-quality" title="${B.settings.quality} graphics">${I('armory',15)} ${B.weaponName(B.save.weapon)}</span></div>
       <div class="arena-frame"><div id="arena-canvas"></div>
       <div class="fight-hud"><div class="hud-side"><strong>${c.name}</strong><div class="bar"><i id="player-hp"></i></div><div class="energy"><i id="player-energy"></i></div></div>
       <span class="hud-center" id="fight-phase">I</span>
@@ -342,6 +349,7 @@
   function closeModal(){
     const was=state.modal;state.modal=null;state.bind=null;modal.innerHTML='';
     if(state.page==='fight'&&was){B.fightPaused=false;B.input.reset();}
+    if(state.page==='video-intro'&&was)B.intro.resumeFromSettings();
   }
   function pause(){
     if(state.page!=='fight')return;
@@ -355,6 +363,7 @@
       <label class="range-label">Music <output id="music-value">${Math.round(B.settings.music*100)}%</output><input type="range" min="0" max="100" value="${Math.round(B.settings.music*100)}" data-setting="music"></label>
       ${[['combat','Combat'],['abilities','Abilities'],['ui','Interface'],['voice','Voice narration']].map(([k,label])=>`<label class="range-label">${label} <output id="${k}-value">${Math.round(B.settings[k]*100)}%</output><input type="range" min="0" max="100" value="${Math.round(B.settings[k]*100)}" data-setting="${k}"></label>`).join('')}</div>
       <div class="setting-group"><h3>Display</h3><label class="setting-line">Graphics quality <select data-setting="quality">${['Low','Medium','High'].map(x=>`<option ${x===B.settings.quality?'selected':''}>${x}</option>`).join('')}</select></label>
+      <label class="setting-line">Play opening introduction for new players <input type="checkbox" data-setting="introAuto" ${B.settings.introAuto?'checked':''}></label>
       <label class="setting-line">Cinematic motion and auto-advance <input type="checkbox" data-setting="motion" ${B.settings.motion?'checked':''}></label>
       <label class="setting-line">Character introduction voice <input type="checkbox" data-setting="trailerVoice" ${B.settings.trailerVoice?'checked':''}></label>
       ${Object.keys(B.voices||{}).length?'':'<p class="muted">Character voice recordings are not installed. Introductions use subtitles until recordings are added.</p>'}
@@ -368,7 +377,7 @@
     dialog(title,`<p>${text}</p><div class="dialog-actions">${btn(label,action,'primary','check')}${btn('Cancel','close-modal','secondary')}</div>`,'confirm');
   }
   function goHome(){
-    clearTimeout(state.timer);B.stopNarration();
+    clearTimeout(state.timer);B.stopNarration();B.intro.stop();
     if(B.stopCombat){B.stopCombat();B.stopCombat=null;}
     closeModal();state.page='home';B.audio.mode='menu';home();
   }
@@ -383,6 +392,13 @@
   function begin(){
     closeModal();B.newSave(state.selection);B.save.introDone=true;B.persist();state.mission='echo';showcase();
   }
+  function openSelection(){
+    state.selection=state.preview;state.selectionOpening=true;state.page='select';selection();
+  }
+  function openIntro(){
+    closeModal();B.stopNarration();state.page='video-intro';
+    B.intro.start(openSelection,settings);
+  }
   app.addEventListener('click',handle);
   modal.addEventListener('click',handle);
   function handle(e){
@@ -392,7 +408,8 @@
     switch(action){
       case 'home': if(state.page==='fight')confirmDialog('Leave encounter?','Current fight progress will be lost.','confirm-home','Leave');else goHome();break;
       case 'preview': state.preview=state.preview==='afifa'?'maliha':'afifa';home();break;
-      case 'select': closeModal();B.stopNarration();state.selection=state.preview;state.selectionOpening=true;state.page='select';selection();break;
+      case 'select': closeModal();B.stopNarration();if(B.settings.introAuto&&!B.settings.introSeen&&!B.hasStoredSave)openIntro();else openSelection();break;
+      case 'replay-intro': openIntro();break;
       case 'reveal-start': startReveals();break;
       case 'reveal-replay': state.scene=state.frames[state.scene].id==='afifa'?0:4;showFrame();break;
       case 'reveal-next-character': state.scene=4;showFrame();break;
@@ -408,14 +425,22 @@
       case 'enter': closeModal();entrance();break;
       case 'map': closeModal();state.page='map';B.audio.mode='menu';map();break;
       case 'equipment': state.archive='weapons';state.item=B.save.weapon;state.page='archive';state.fromMap=true;archive();break;
-      case 'archive': closeModal();if(state.page!=='archive')state.fromMap=false;state.page='archive';state.archive=id;state.item='';archive();break;
-      case 'item': state.item=id;archive();break;
+      case 'archive': closeModal();if(state.page!=='archive')state.fromMap=false;state.page='archive';state.archive=id;state.item='';B.audio.mode='menu';archive();break;
+      case 'item': {
+        state.item=id;archive();
+        const fighter=d.rivals[id]?id:d.variants[id]?.fighter;
+        B.audio.mode=fighter?'selection-'+fighter:'menu';
+        if(fighter)B.audio.effect('select-'+fighter);
+        break;
+      }
       case 'equip':
         if(B.save&&B.unlocked(d[state.archive][state.item])){
           B.save[state.archive==='weapons'?'weapon':'spell']=state.item;B.persist();archive();
         }break;
       case 'replay':
-        B.audio.mode='story';cinematic(state.item.startsWith('record-')?victoryFrames(state.item.slice(7)):makeFrames(state.item==='opening'?(B.save?.character||'afifa'):state.item),'replay');break;
+        state.replayArchive=true;B.audio.mode='story';
+        cinematic(state.item.startsWith('record-')?victoryFrames(state.item.slice(7)):d.rivals[state.item]?B.rivalStoryFrames(state.item):
+          makeFrames(state.item==='opening'?(B.save?.character||'afifa'):state.item),'replay');break;
       case 'victory-next':
         {const frames=victoryFrames(state.mission);
         state.mission=d.campaign.find(k=>!B.save.completed.includes(k))||'villain';
@@ -438,6 +463,7 @@
     else if(k==='motion')B.settings.motion=e.target.checked;
     else if(k==='narration'){B.settings.narration=e.target.checked;if(!e.target.checked)B.stopNarration();}
     else if(k==='trailerVoice'){B.settings.trailerVoice=e.target.checked;if(!e.target.checked)B.stopNarration();}
+    else if(k==='introAuto')B.settings.introAuto=e.target.checked;
     else if(k==='quality')B.settings.quality=e.target.value;
     B.saveSettings();document.body.dataset.quality=B.settings.quality;document.body.classList.toggle('reduced-motion',!B.settings.motion);
   });

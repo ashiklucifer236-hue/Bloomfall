@@ -48,9 +48,47 @@
       if(!this.ctx)return;
       const t=this.ctx.currentTime;
       for(const k of ['music','combat','abilities','ui','voice']){
-        const level=clamp(B.settings[k])*(k==='music'?.23:k==='voice'?1:.65)*(k==='music'&&this.ducked?.35:1);
+        const level=clamp(B.settings[k])*(k==='music'?.23:k==='voice'?1:.65)*(k==='music'&&this.ducked?.35:1)*(k==='music'&&this.introExclusive?0:1);
         this.buses[k].gain.setTargetAtTime(level,t,.035);
       }
+      this.updateIntroVolume();
+    }
+    attachIntroVideo(video){
+      this.introVideo=video;
+      // Local file URLs can be treated as opaque origins by Web Audio.
+      if(this.ctx&&this.master&&location.protocol!=='file:'){
+        try{
+          this.introSource=this.ctx.createMediaElementSource(video);
+          this.introGain=this.ctx.createGain();this.introGain.gain.value=0;
+          this.introSource.connect(this.introGain);this.introGain.connect(this.master);
+        }catch{}
+      }
+      this.updateIntroVolume();
+    }
+    setIntroState(exclusive,muted){
+      this.introExclusive=exclusive;this.introMuted=muted;this.volume();
+    }
+    updateIntroVolume(){
+      if(!this.introVideo)return;
+      const level=this.introExclusive&&!this.introMuted?clamp(B.settings.music):0;
+      if(this.introGain&&this.ctx){
+        const gain=this.introGain.gain,t=this.ctx.currentTime;
+        gain.cancelScheduledValues(t);gain.setTargetAtTime(level,t,.035);
+        const remaining=this.introVideo.duration-this.introVideo.currentTime;
+        if(level&&!this.introVideo.paused&&Number.isFinite(remaining)&&remaining>.25){
+          gain.setValueAtTime(level,t+remaining-.18);
+          gain.linearRampToValueAtTime(0,t+remaining);
+        }
+      }
+      else{
+        this.introVideo.muted=this.introMuted||!B.settings.music;
+        try{this.introVideo.volume=clamp(B.settings.music);}catch{}
+      }
+    }
+    detachIntroVideo(){
+      this.introSource?.disconnect();this.introGain?.disconnect();
+      this.introSource=null;this.introGain=null;this.introVideo=null;
+      this.introExclusive=false;this.introMuted=false;this.volume();
     }
     duck(on){this.ducked=on;this.volume();}
     tone(bus,f,end,dur,level,type='sine',delay=0){
@@ -75,8 +113,8 @@
     }
     effect(kind='click'){
       const c=this.ctx;if(!c||c.state!=='running'||document.hidden)return;
-      const ui=['click','select-afifa','select-maliha'].includes(kind);
-      const hit=['hit','light-hit','heavy-hit','magic-hit','critical','block','ko','afifa-fan','maliha-light','maliha-heavy','maliha-dual','maliha-dash','maliha-guard'].includes(kind);
+      const ui=['click','select-afifa','select-maliha','select-tanha','select-priya'].includes(kind);
+      const hit=['hit','light-hit','heavy-hit','magic-hit','critical','block','ko','afifa-fan','maliha-light','maliha-heavy','maliha-dual','maliha-dash','maliha-guard','tanha-crescent','tanha-heavy','tanha-step','priya-break'].includes(kind);
       const category=ui?'ui':hit?'combat':'abilities',bus=this.buses[category];
       const now=c.currentTime,previous=this.last.get(kind)??-10;
       if(now-previous<(ui?.035:.055))return;
@@ -88,6 +126,15 @@
         case 'click': tone(650,510,.075,.11);break;
         case 'select-afifa': tone(740,990,.24,.13);tone(1100,1320,.28,.06,'sine',.04);sweep(3300,1600,.12,.07);break;
         case 'select-maliha': sweep(2800,500,.16,.15);tone(240,110,.2,.16,'triangle');break;
+        case 'select-tanha': sweep(4600,480,.2,.16);tone(190,85,.24,.13,'triangle');break;
+        case 'select-priya': tone(440,660,.26,.13,'triangle');tone(880,990,.3,.07,'sine',.04);break;
+        case 'tanha-crescent': sweep(5200,700,.12,.2);tone(250,130,.14,.09);break;
+        case 'tanha-heavy': sweep(3900,340,.23,.23);tone(140,42,.25,.22,'triangle');break;
+        case 'tanha-step': sweep(2500,190,.18,.2);tone(160,55,.2,.14);break;
+        case 'tanha-void': sweep(4200,280,.32,.24);tone(170,36,.35,.25,'triangle');break;
+        case 'priya-guard': tone(410,620,.22,.14,'triangle');sweep(1000,2500,.18,.09);break;
+        case 'priya-burst': sweep(2700,700,.18,.22);tone(220,80,.2,.2,'triangle');break;
+        case 'priya-flare': case 'priya-break': sweep(3600,360,.4,.26);tone(150,32,.45,.32,'triangle');tone(660,330,.3,.1,'sine',.04);break;
         case 'afifa-fan': sweep(3800,1200,.14,.19);tone(490,390,.11,.055);break;
         case 'afifa-palette': sweep(1800,5100,.24,.13);tone(820,1080,.2,.1);tone(1170,1480,.22,.065,'sine',.05);break;
         case 'afifa-shield': sweep(900,2400,.38,.12);tone(270,530,.42,.16);tone(800,1060,.35,.07,'sine',.06);break;
@@ -110,12 +157,14 @@
     }
     reveal(id,shot){
       this.mode='reveal-'+id;
-      if(this.shot!==shot){this.shot=shot;this.effect(id==='afifa'?'afifa-palette':'maliha-blossom');}
+      if(this.shot!==shot){this.shot=shot;this.effect(({afifa:'afifa-palette',maliha:'maliha-blossom',tanha:'tanha-void',priya:'priya-flare'})[id]||'click');}
     }
     tick(){
       if(!this.ctx||this.ctx.state!=='running'||document.hidden||!this.layer||!B.settings.music)return;
       const af=this.mode.includes('afifa'),ma=this.mode.includes('maliha');
-      const chords=af?[[146.83,174.61,220],[130.81,155.56,196],[116.54,146.83,174.61],[130.81,164.81,196]]:
+      const chords=this.mode.includes('tanha')?[[98,116.54,146.83],[92.5,110,138.59],[87.31,103.83,130.81],[98,138.59,164.81]]:
+        this.mode.includes('priya')?[[164.81,207.65,246.94],[146.83,185,220],[130.81,164.81,196],[146.83,185,246.94]]:
+        af?[[146.83,174.61,220],[130.81,155.56,196],[116.54,146.83,174.61],[130.81,164.81,196]]:
         ma||this.mode==='boss'?[[110,130.81,164.81],[103.83,123.47,155.56],[98,116.54,146.83],[110,155.56,196]]:
         [[130.81,164.81,196],[146.83,174.61,220],[116.54,146.83,174.61],[130.81,155.56,196]];
       const n=this.step++,ch=chords[Math.floor(n/8)%4],b=this.layer;

@@ -89,8 +89,8 @@
       if(this.attack||this.stun>0||this.dodge>0) return false;
       if(action==='dodge'){
         this.dodge=.34;this.block=false;
-        if(this.rig==='maliha')this.afterimage();
-        B.audio.effect(this.rig==='maliha'?'maliha-dash':'afifa-fan');return true;
+        if(['maliha','tanha'].includes(this.identity))this.afterimage();
+        B.audio.effect(this.identity==='tanha'?'tanha-step':this.identity==='priya'?'priya-guard':this.identity==='maliha'?'maliha-dash':'afifa-fan');return true;
       }
       if(action==='jump' && this.y===0){this.vy=390;this.y=.1;return true;}
       if(!moves[action]) return false;
@@ -103,14 +103,18 @@
       if(action==='special'&&options.spell){
         move.damage=options.spell.power;move.reach=options.spell.reach;
         move.effect=options.spell.effect;
+        if(this.identity==='priya'){move.guardBreak=true;move.radial=true;move.reach=165;}
+        if(this.identity==='tanha')move.startup*=.8;
         if(move.effect==='Ward')this.ward=true;
         this.energy-=options.spell.cost;this.specialCd=options.spell.cooldown;
         if(options.spell.effect==='Character bonus'&&this.identity==='afifa')this.hp=Math.min(this.maxHealth,this.hp+6);
-        B.audio.effect(this.rig==='maliha'?'maliha-moon':options.spell.effect==='Ward'?'afifa-shield':'afifa-palette');
+        B.audio.effect(this.identity==='tanha'?'tanha-void':this.identity==='priya'?'priya-flare':this.identity==='maliha'?'maliha-moon':options.spell.effect==='Ward'?'afifa-shield':'afifa-palette');
       }
+      else if(this.identity==='tanha')B.audio.effect(action==='heavy'||action==='kick'?'tanha-heavy':'tanha-crescent');
+      else if(this.identity==='priya')B.audio.effect(action==='focus'||action==='heavy'?'priya-burst':'priya-guard');
       else if(this.rig==='afifa')B.audio.effect(action==='focus'?'afifa-palette':'afifa-fan');
       else if(this.rig==='maliha')B.audio.effect(action==='heavy'?'maliha-dual':action==='kick'?'maliha-heavy':action==='focus'?'maliha-blossom':'maliha-light');
-      if(this.rig==='maliha'&&(action==='focus'||action==='special'))this.afterimage();
+      if(['maliha','tanha'].includes(this.identity)&&(action==='focus'||action==='special'))this.afterimage();
       this.attack={name:action,move,t:0,hit:false};this.block=false;return true;
     }
     update(dt,opponent,controls,options){
@@ -128,11 +132,11 @@
         this.face=opponent.x>=this.x?1:-1;
         const wasBlocking=this.block;
         this.block=!!controls.block;this.crouch=!!controls.crouch;
-        if(this.block&&!wasBlocking)B.audio.effect(this.rig==='afifa'?'afifa-shield':'maliha-guard');
+        if(this.block&&!wasBlocking)B.audio.effect(this.identity==='priya'?'priya-guard':this.identity==='tanha'?'tanha-crescent':this.rig==='afifa'?'afifa-shield':'maliha-guard');
         if(!this.block){
           const direction=(controls.right?1:0)-(controls.left?1:0);
           this.walking=!!direction;
-          this.x=clamp(this.x+direction*(this.crouch?88:185)*(this.slow ? .55 : 1)*dt,65,895);
+          this.x=clamp(this.x+direction*(this.crouch?88:this.identity==='tanha'?220:185)*(this.slow ? .55 : 1)*dt,65,895);
           if(direction) this.walk+=dt*12;
           for(const action of ['dodge','jump','special','focus','heavy','kick','punch']){
             if(this.attack)break;
@@ -146,11 +150,12 @@
         const a=this.attack;a.t+=dt;
         if(a.t>=a.move.startup && a.t<a.move.startup+a.move.active && !a.hit){
           const distance=(opponent.x-this.x)*this.face;
-          if(distance>0 && distance<a.move.reach+19 && Math.abs(this.y-opponent.y)<70 && !(opponent.crouch&&a.name==='punch')){
+          const inRange=a.move.radial?Math.abs(opponent.x-this.x)<a.move.reach+19:distance>0&&distance<a.move.reach+19;
+          if(inRange && Math.abs(this.y-opponent.y)<70 && !(opponent.crouch&&a.name==='punch')){
             a.hit=true;
             this.combo=this.comboTimer&&this.lastMove!==a.name?Math.min(3,this.combo+1):1;
             this.lastMove=a.name;this.comboTimer=.9;
-            const hit=opponent.receive(a.move.damage*(this.combo===3?1.12:1),this.face,a.name,this.rig,this.combo===3);
+            const hit=opponent.receive(a.move.damage*(this.combo===3?1.12:1),this.face,a.name,this.identity,this.combo===3,a.move.guardBreak);
             if(a.name==='special'&&a.move.effect==='Character bonus'&&this.identity==='maliha'&&!opponent.block)opponent.stun=Math.max(opponent.stun,.38);
             if(a.name==='special'&&a.move.effect==='Slow')opponent.slow=.9;
             if(hit)this.scene.impact(opponent.x,330-opponent.y,this.color,a.name,hit,this.combo===3);
@@ -160,22 +165,24 @@
       }
       this.frameDt=dt;this.draw();
     }
-    receive(damage,direction,kind,sourceRig,critical){
+    receive(damage,direction,kind,sourceRig,critical,guardBreak){
       if(this.dodge>0) return false;
       const blocked=this.block && this.face===-direction;
-      const amount=(blocked?damage*.18:damage)*(this.ward ? .4 : 1);
+      const broken=blocked&&guardBreak;
+      const amount=(broken?damage*.72:blocked?damage*.18:damage)*(this.ward ? .4 : 1);
       this.ward=false;this.hp=Math.max(0,this.hp-amount);
       this.x=clamp(this.x+direction*(blocked?8:19),65,895);
       this.flash=.12;
       if(this.sprite&&this.rig)this.sprite.setTint(blocked?0xffdcac:0xffb5c2);
-      if(!blocked){this.stun=kind==='special'?.25:.15;this.attack=null;}
-      B.audio.effect(this.hp<=0?'ko':blocked?'block':critical?'critical':kind==='special'&&sourceRig==='afifa'?'magic-hit':['heavy','kick','focus','special'].includes(kind)?'heavy-hit':'light-hit');
-      return {type:blocked?'block':'hit',amount};
+      if(!blocked||broken){this.stun=broken?.3:kind==='special'?.25:.15;this.attack=null;}
+      B.audio.effect(this.hp<=0?'ko':broken?'priya-break':blocked?'block':critical?'critical':kind==='special'&&['afifa','priya'].includes(sourceRig)?'magic-hit':['heavy','kick','focus','special'].includes(kind)?'heavy-hit':'light-hit');
+      return {type:broken?'break':blocked?'block':'hit',amount};
     }
     afterimage(){
       if(!this.rigTexture)return;
       const c=this.ghostTexture.getContext();c.clearRect(0,0,440,400);c.drawImage(this.rigTexture.getSourceImage(),0,0);
       this.ghostTexture.refresh();this.ghostTime=.22;
+      this.ghost.setTint(this.identity==='tanha'?0xa47be8:0xb47fcf);
       this.ghost.setPosition(this.x,410-this.y).setScale(this.face*218/300,218/300).setVisible(true).setAlpha(.48);
     }
     draw(){
@@ -275,13 +282,25 @@
         }else{
           g.beginPath();g.arc(cx,cy,a.name==='focus'?41:25,face>0?-1.1:Math.PI-1.1,face>0 ? .9 : Math.PI+.9);g.strokePath();
         }
+        if(f.identity==='tanha'){
+          g.lineStyle(a.name==='special'?5:3,0xa47be8,alpha);
+          g.beginPath();g.arc(cx,cy,48+progress*25,face>0?-1.5:1.65,face>0?1.4:4.6);g.strokePath();
+        }
+        if(f.identity==='priya'){
+          const radius=(a.name==='special'?110:25)*progress+12;
+          g.lineStyle(a.name==='special'?4:2,0xf5bd63,alpha);
+          const ox=a.name==='special'?x:cx;
+          g.strokeCircle(ox,cy,radius);
+          if(a.name==='special')g.strokeCircle(ox,cy,radius*.68);
+        }
       }
     }
   }
   B.startCombat=async function(id,container){
     const variant=B.data.variants[id], chosen=B.save.character;
-    const rival=chosen==='afifa'?'maliha':'afifa';
-    const rivalAtlas=id==='echo'?(B.atlases[rival+'-echo']?rival+'-echo':'echo'):id;
+    const rival=B.rivalFighter(id);
+    const rivalAtlas=['echo','glassEcho'].includes(id)?(B.atlases[rival+'-echo']?rival+'-echo':B.atlases[id]?id:'echo'):
+      B.atlases[id]?id:rival||id;
     await Promise.all([loadAtlas(chosen),loadAtlas(rivalAtlas)]);
     if(!container.isConnected) return;
     const weapon=B.data.weapons[B.save.weapon]||B.data.weapons.charm;
@@ -305,8 +324,8 @@
           return true;
         };
         if(!addAtlas('player',chosen))this.rigConfigs.player=chosen;
-        if(!addAtlas('rival',rivalAtlas) && id==='echo')this.rigConfigs.rival=rival;
-        else if(!this.animationConfigs.rival && id!=='echo'){
+        if(!addAtlas('rival',rivalAtlas) && rival)this.rigConfigs.rival=rival;
+        else if(!this.animationConfigs.rival && !rival){
           placeholderTexture(this,'placeholder',variant.color,id);
           splitTexture(this,'rival',this.textures.get('placeholder').getSourceImage());
         }
@@ -314,6 +333,7 @@
         this.player=new Fighter(this,270,'player',1,100,B.data.characters[chosen].color);
         this.player.identity=chosen;
         this.enemy=new Fighter(this,690,'rival',-1,hp,variant.color);
+        this.enemy.identity=rival;
         this.fx=this.add.graphics();
       }
       spark(x,y,color,big){
@@ -330,7 +350,7 @@
         const heavy=['kick','focus','heavy','special'].includes(kind),ko=this.player.hp<=0||this.enemy.hp<=0;
         this.freeze=Math.max(this.freeze,ko?.22:hit.type==='block'?.035:critical?.13:heavy?.095:.05);
         this.spark(x,y,hit.type==='block'?'#e4c4a0':color,heavy||critical||ko);
-        const label=this.add.text(x,y-28,hit.type==='block'?'Guard':Math.round(hit.amount)+(critical?' CRIT':''),{
+        const label=this.add.text(x,y-28,hit.type==='break'?'Guard break':hit.type==='block'?'Guard':Math.round(hit.amount)+(critical?' CRIT':''),{
           fontFamily:'Georgia, serif',fontSize:heavy||critical?'23px':'17px',color:hit.type==='block'?'#f4d2a4':'#ffe5e5',
           stroke:'#35192c',strokeThickness:4
         }).setOrigin(.5).setDepth(5);
@@ -394,7 +414,7 @@
         }
       }
     }
-    B.audio.mode=id==='villain'?'boss':'fight';B.input.reset();
+    B.audio.mode=id==='villain'?'boss':['tanha','priya'].includes(rival)?'fight-'+rival:'fight';B.input.reset();
     game=new Phaser.Game({
       type:Phaser.AUTO,width:960,height:480,parent:container,backgroundColor:'#160f20',
       scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},
@@ -402,7 +422,7 @@
       fps:{target:60,forceSetTimeOut:false},scene:FightScene,
       banner:false,audio:{noAudio:true}
     });
-    B.stopCombat=()=>{ended=true;game.destroy(true);B.input.reset();B.audio.mode='menu';B.releaseArt();};
+    B.stopCombat=()=>{ended=true;game.destroy(true);for(const key of Object.keys(atlasImages))delete atlasImages[key];B.input.reset();B.audio.mode='menu';B.releaseArt();};
   };
   B.portraitBlocked=()=>false;
 })();

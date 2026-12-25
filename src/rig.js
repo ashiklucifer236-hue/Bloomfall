@@ -37,6 +37,18 @@
       jump:pose({torso:.32,head:-.2,legs:[-.72,-.64,.65,-.35],arms:[-.7,.7,1.3,1.6],cloth:-.8})
     }
   };
+  P.tanha={...P.maliha,
+    idle:pose({torso:.22,head:-.2,legs:[-.52,-.16,.48,.12],arms:[-.55,.8,.63,1.25],prop:.3,prop2:-.5,cloth:-.7}),
+    wind:pose({torso:.59,head:-.3,legs:[-1.02,-.45,.65,.08],arms:[-1.05,.4,-.18,.48],prop:-.8,prop2:-.9,cloth:-1,spread:1}),
+    cast:pose({torso:.48,head:-.22,legs:[-.78,-.29,.85,.24],arms:[-.8,.65,1.55,1.85],prop:.25,prop2:-.5,cloth:-1,spread:1}),
+    skill:pose({torso:.36,head:-.25,legs:[-.94,-.42,.74,.21],arms:[1.15,1.6,1.8,2.05],prop:.9,prop2:-.8,cloth:-1,spread:1})
+  };
+  P.priya={...P.afifa,
+    idle:pose({torso:.08,head:-.08,legs:[-.32,-.1,.38,.13],arms:[-.35,.9,.55,1.18],cloth:.15}),
+    wind:pose({torso:-.25,head:.12,legs:[-.48,-.17,.55,.18],arms:[-.72,.62,-.52,.85],cloth:-.3,spread:.7}),
+    cast:pose({torso:.31,head:-.15,legs:[-.55,-.17,.68,.2],arms:[-.55,.83,1.55,1.72],cloth:.45,spread:1}),
+    skill:pose({torso:-.13,head:-.19,legs:[-.37,-.12,.46,.15],arms:[2.2,2.5,2.62,2.95],cloth:.3,spread:1})
+  };
   function mix(a,b,t){
     const out={};for(const k of Object.keys(base)){
       out[k]=Array.isArray(a[k])?a[k].map((v,i)=>v+(b[k][i]-v)*t):a[k]+(b[k]-a[k])*t;
@@ -57,7 +69,7 @@
     const s=state.stun?'hit':state.dodge?'dodge':state.y?'jump':state.block?'block':state.crouch?'crouch':'idle';
     const out=mix(p[s]||p.idle,p[s]||p.idle,0);
     if(state.walking&&s==='idle'){
-      const w=Math.sin(time*(id==='maliha'?13:9));
+      const w=Math.sin(time*(['maliha','tanha'].includes(id)?13:9));
       out.legs=[-.22-w*.42,-.08+Math.max(0,w)*.22,.29+w*.42,.08-Math.max(0,-w)*.22];
       out.torso+=.08;out.cloth+=w*.2;
     }
@@ -124,7 +136,8 @@
     const rf=point(r.x,r.y,68,p.legs[1]),ff=point(f.x,f.y,68,p.legs[3]);
     const root=-Math.max(rf.y,ff.y)-6;
     const elbow=point(16,-68,43,p.arms[2]),hand=point(elbow.x,elbow.y,37,p.arms[3]);
-    const tip={x:hand.x+Math.sin(p.prop)*(id==='afifa'?32:82),y:hand.y-Math.cos(p.prop)*(id==='afifa'?32:82)};
+    const length=id==='priya'?15:id==='tanha'?58:id==='afifa'?32:82;
+    const tip={x:hand.x+Math.sin(p.prop)*length,y:hand.y-Math.cos(p.prop)*length};
     const a=p.torso,scale=218/300;
     return {x:(tip.x*Math.cos(a)-tip.y*Math.sin(a))*scale,y:(root+tip.x*Math.sin(a)+tip.y*Math.cos(a))*scale};
   };
@@ -163,7 +176,7 @@
     path(c,grad(c,-7,-110,11,-85,[[0,'#b57874'],[.55,'#e8ad94'],[1,'#cf8e80']]),'#8b5359',g=>{
       g.moveTo(-5,-112);g.quadraticCurveTo(-4,-96,-9,-88);g.quadraticCurveTo(2,-82,13,-88);g.quadraticCurveTo(7,-100,10,-114);
     });
-    path(c,grad(c,-18,-139,21,-107,[[0,'#ffe0bb'],[.65,'#e9b59f'],[1,'#b97875']]),'#533441',g=>{
+    path(c,grad(c,-18,-139,21,-107,id==='priya'?[[0,'#dfab7d'],[.65,'#b87953'],[1,'#84503d']]:[[0,'#ffe0bb'],[.65,'#e9b59f'],[1,'#b97875']]),'#533441',g=>{
       g.moveTo(-16,-131);g.quadraticCurveTo(-13,-148,5,-146);g.quadraticCurveTo(24,-145,23,-125);
       g.lineTo(25,-119);g.lineTo(21,-116);g.quadraticCurveTo(17,-104,7,-103);
       g.quadraticCurveTo(-6,-105,-12,-116);g.quadraticCurveTo(-22,-116,-16,-126);
@@ -307,6 +320,7 @@
     c.restore();
   }
   B.drawRig=(c,id,p,t=0)=>{
+    if(id==='tanha'||id==='priya'){drawRivalRig(c,id,p,t);return;}
     const af=id==='afifa', hipRear={x:-9,y:0},hipFront={x:9,y:0};
     const rearFoot=point(...Object.values(point(hipRear.x,hipRear.y,76,p.legs[0])),68,p.legs[1]);
     const frontFoot=point(...Object.values(point(hipFront.x,hipFront.y,76,p.legs[2])),68,p.legs[3]);
@@ -352,4 +366,65 @@
     arm(c,id,{x:16,y:-68},p.arms[2],p.arms[3],p.prop,t,true,p.spread);
     c.restore();c.restore();
   };
+  // Shared joints with distinct costume layers and luminous relic effects.
+  function drawRivalRig(c,id,p,t){
+    const solar=id==='priya',edge=solar?'#eab566':'#a783db',dark=solar?'#39271f':'#211a35';
+    const rear=point(...Object.values(point(-9,0,76,p.legs[0])),68,p.legs[1]);
+    const front=point(...Object.values(point(9,0,76,p.legs[2])),68,p.legs[3]);
+    c.save();c.translate(220,360-Math.max(rear.y,front.y)-6);c.lineJoin='round';c.lineCap='round';
+    const sash=()=>{
+      const sw=p.cloth*15+Math.sin(t*2)*3;
+      path(c,solar?'#9f512b':'#563582',edge,g=>{
+        g.moveTo(-15,-8);g.quadraticCurveTo(-32,28,-44+sw,80);
+        g.lineTo(-22+sw,70);g.lineTo(-14+sw,87);g.quadraticCurveTo(0,34,12,-5);
+      });
+    };
+    sash();leg(c,'maliha',{x:-9,y:0},p.legs[0],p.legs[1],t,false);
+    leg(c,'maliha',{x:9,y:0},p.legs[2],p.legs[3],t,true);
+    if(solar){
+      for(const x of [-12,12])path(c,'#a96836',edge,g=>{g.moveTo(x-7,3);g.lineTo(x+8,3);g.lineTo(x+11,47);g.lineTo(x-8,55);});
+    }
+    c.save();c.rotate(p.torso);
+    c.save();c.translate(0,10);hair(c,id,p,t);c.restore();
+    if(id==='tanha'){
+      for(let i=0;i<8;i++){
+        ellipse(c,-17-Math.sin(i*.9)*3+p.cloth*i*.65,-115+i*8,4,6,i%2?'#352446':'#48305b',edge);
+      }
+    }else{
+      ellipse(c,-8,-143,11,6,'#b87839',edge);
+      path(c,'#392622',edge,g=>{g.moveTo(-13,-143);g.quadraticCurveTo(-35,-152,-31,-119);g.quadraticCurveTo(-18,-128,-15,-139);});
+    }
+    function armR(shoulder,upper,fore,prop,frontArm){
+      const elbow=point(shoulder.x,shoulder.y,43,upper),hand=point(elbow.x,elbow.y,37,fore);
+      joint(c,shoulder.x,shoulder.y,upper,()=>{
+        path(c,solar?'#a96530':'#44305f',dark,g=>{g.moveTo(-10,-4);g.quadraticCurveTo(-14,17,-9,44);g.lineTo(10,44);g.quadraticCurveTo(14,14,9,-4);});
+        if(solar)ellipse(c,0,3,12,9,'#c58a44',edge);
+        else line(c,edge,1,g=>{g.moveTo(-8,8);g.lineTo(6,18);g.lineTo(-6,29);});
+      });
+      joint(c,elbow.x,elbow.y,fore,()=>{
+        path(c,solar?'#bb803d':'#302440',edge,g=>{g.moveTo(-9,-3);g.lineTo(-11,28);g.lineTo(-7,37);g.lineTo(9,37);g.lineTo(9,-3);});
+        line(c,edge,1.5,g=>{g.moveTo(-8,22);g.lineTo(8,27);});
+      });
+      c.save();c.translate(hand.x,hand.y);c.rotate(prop);
+      if(solar){
+        ellipse(c,0,0,9,11,'#c88739','#ffe4a0');
+        ellipse(c,0,-3,4,5,'#ffe09a');
+      }else{
+        path(c,'#9d71d4','#e0c9ff',g=>{g.moveTo(0,3);g.quadraticCurveTo(-22,-22,-6,-58);g.quadraticCurveTo(-7,-34,11,-17);g.quadraticCurveTo(14,-5,0,3);});
+        line(c,'#e5d5ff',1,g=>{g.moveTo(1,-2);g.quadraticCurveTo(-11,-24,-6,-52);});
+      }
+      ellipse(c,0,2,5,6,solar?'#a96e49':'#d5a18e',dark);c.restore();
+    }
+    armR({x:-15,y:-70},p.arms[0],p.arms[1],p.prop2,false);
+    path(c,grad(c,-20,-76,20,0,solar?[[0,'#c58838'],[.5,'#9c4e28'],[1,'#603523']]:[[0,'#5d457c'],[.5,'#38284f'],[1,'#261c37']]),dark,g=>{
+      g.moveTo(-17,-75);g.lineTo(-21,-53);g.lineTo(-15,-20);g.lineTo(-20,0);g.quadraticCurveTo(0,8,20,0);g.lineTo(15,-26);g.lineTo(21,-59);g.lineTo(11,-78);g.lineTo(-5,-80);
+    });
+    line(c,edge,3,g=>{g.moveTo(-9,-77);g.lineTo(solar?15:-2,solar?-24:-53);g.lineTo(15,-74);});
+    path(c,solar?'#92502d':'#493366',edge,g=>{g.moveTo(-17,-24);g.lineTo(17,-24);g.lineTo(19,-15);g.lineTo(-18,-15);});
+    if(solar)path(c,'#d18c39',edge,g=>{g.moveTo(-5,-16);g.lineTo(11,-14);g.lineTo(20,43);g.lineTo(0,29);});
+    else flower(c,2,-19,5,edge);
+    c.save();c.translate(0,10);head(c,id,p);hair(c,id,p,t,true);c.restore();
+    armR({x:16,y:-68},p.arms[2],p.arms[3],p.prop,true);
+    c.restore();c.restore();
+  }
 })();

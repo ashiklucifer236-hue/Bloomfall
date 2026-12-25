@@ -29,7 +29,7 @@
   const key = 'bloomfall.save';
   const settingsKey = 'bloomfall.settings';
   const defaults = () => ({version:1, character:null, completed:[], challenges:[], weapon:'charm', spell:'bloom', archive:[], achievements:[]});
-  const settingsDefaults = () => ({version:2, music:.35, sfx:.6, combat:.65, abilities:.65, ui:.45, voice:.8, quality:'Medium', keys:{...B.data.keys}, motion:!matchMedia('(prefers-reduced-motion: reduce)').matches, narration:false, trailerVoice:true});
+  const settingsDefaults = () => ({version:2, music:.35, sfx:.6, combat:.65, abilities:.65, ui:.45, voice:.8, quality:'Medium', keys:{...B.data.keys}, motion:!matchMedia('(prefers-reduced-motion: reduce)').matches, narration:false, trailerVoice:true, introAuto:true, introSeen:false});
   function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }
   function write(k,v) { try { localStorage.setItem(k,JSON.stringify(v)); return true; } catch { return false; } }
   const saved = read(key);
@@ -49,6 +49,9 @@
   B.saveSettings = () => write(settingsKey,B.settings);
   B.reset = () => { B.save = null;B.hasStoredSave=false; try { localStorage.removeItem(key); } catch {} };
   B.keyLabel = code => code === 'Space' ? 'Space' : code.replace(/^Key|^Digit|^Arrow/,'');
+  B.profile = id => B.data.characters[id] || B.data.rivals?.[id];
+  B.rivalFighter = id => B.data.variants[id]?.fighter ||
+    (['echo','glassEcho'].includes(id) ? (B.save?.character==='maliha'?'afifa':'maliha') : null);
   B.weaponName = key => key==='charm'&&B.save?.character==='maliha'?'Blossom Blade':B.data.weapons[key].name;
   B.unlocked = item => (B.save?.completed.length || 0) >= (item.requires ?? item.requirement ?? 0);
   B.complete = id => {
